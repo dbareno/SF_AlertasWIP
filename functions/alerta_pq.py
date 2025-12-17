@@ -64,7 +64,7 @@ class alerta_piezas_quietas:
         #print(f"[INFO] Turno actual: {inicio_turno} a {fin_turno} turno {turno}")
         return inicio_turno, fin_turno,turno
     
-    def obtener_datos_horas_BP(self):
+    def obtener_datos_horas(self):
         query = """
         SELECT FechaRegistro, Orden, KeyModel,Puestodetrabajo, CodTipoPieza AS tipoPieza, Vehiculo, NivelAGP AS Nivel,
         HorasQuietas AS Horas, ColorTOC
@@ -240,6 +240,8 @@ class alerta_piezas_quietas:
         calendario=self.colocar_turno(calendario)
         texto=self.text_alerta(calendario, df_pto_actual, df_pto_next)        
         medio_turno = inicio + (fin - inicio) / 2
+        #print(medio_turno)
+        #print(texto)
         # condición
         es_valido = (
             (inicio <= ahora <= inicio + timedelta(hours=1)) or

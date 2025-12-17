@@ -17,11 +17,14 @@ Opciones disponibles:
 
 
 def main(opcion):
-    if opcion == "Piezas_quietas":
-        print("Alertas piezas quietas")
+    if opcion == "Piezas_quietas_BP":
+        print("Alertas piezas quietas BP")
         alerta = alerta_piezas_quietas()
         alerta.ejecutar()
-
+    elif opcion == "Piezas_quietas_BB":
+        print("Alertas piezas quietas BB")
+        alerta_BB = alerta_piezas_quietas_BB()
+        alerta_BB.ejecutar()
     elif opcion == "otro":
         print("Entraste al codigo otro")
 

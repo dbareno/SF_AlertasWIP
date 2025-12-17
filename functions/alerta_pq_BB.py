@@ -8,7 +8,7 @@ import pandas as pd
 import numpy as np
 
 
-class alerta_piezas_quietas: 
+class alerta_piezas_quietas_BB: 
     def obtener_timestamp_turno_actual(self,ahora):
         
         dia_semana = ahora.weekday()
@@ -64,7 +64,7 @@ class alerta_piezas_quietas:
         #print(f"[INFO] Turno actual: {inicio_turno} a {fin_turno} turno {turno}")
         return inicio_turno, fin_turno,turno
     
-    def obtener_datos_horas_BP(self):
+    def obtener_datos_horas(self):
         query = """
         SELECT FechaRegistro, Orden, KeyModel,Puestodetrabajo, CodTipoPieza AS tipoPieza, Vehiculo, NivelAGP AS Nivel,
         HorasQuietas AS Horas, ColorTOC
@@ -88,10 +88,16 @@ class alerta_piezas_quietas:
         return tabla
     
     def colocar_next_pto(self,calendario,t_next_pto):
-        
+        # Eliminar filas donde Puestodetrabajo sea "09IOX_E" y Horas < 26
+        calendario = calendario.drop(
+            calendario[
+                (calendario["Puestodetrabajo"] == "09IOX_E") &
+                (calendario["Horas"] < 26)
+            ].index
+        )
         # 1) Diagnóstico: mira los dtypes reales
-        print("calendario:", calendario["Orden"].dtype, calendario["KeyModel"].dtype)
-        print("t_next_pto:", t_next_pto["ORDEN"].dtype, t_next_pto["CLV_MODELO"].dtype)
+        #print("calendario:", calendario["Orden"].dtype, calendario["KeyModel"].dtype)
+        #print("t_next_pto:", t_next_pto["ORDEN"].dtype, t_next_pto["CLV_MODELO"].dtype)
 
         # 2) Normaliza las llaves
         #   2.1) Si Orden debe ser numérico (recomendado si no hay ceros a la izquierda):
@@ -123,6 +129,11 @@ class alerta_piezas_quietas:
             .reset_index()
             .rename(columns={"index": "Puestodetrabajo", "Puestodetrabajo": "cantidad"})
         )
+        # Eliminar la fila donde cantidad == '16ACV'
+        df_pto_actual = df_pto_actual[df_pto_actual["cantidad"] != "16ACV"]
+
+        # Ordenar por la columna 'cantidad' en orden alfabético
+        df_pto_actual = df_pto_actual.sort_values(by="cantidad").reset_index(drop=True)
 
         
         
@@ -214,7 +225,7 @@ class alerta_piezas_quietas:
         return texto
 
     def enviar_whatsapp(self,mensaje):
-        bot = BotWhatsapp(grupo="Entregas de turno BP")
+        bot = BotWhatsapp(grupo="Gestores AGP")
         bot.enviar_mensaje(mensaje)
 
     def colocar_turno(self, calendario):
@@ -232,22 +243,29 @@ class alerta_piezas_quietas:
         ahora = datetime.now()#- timedelta(hours=2.5)
         inicio, fin,turno = self.obtener_timestamp_turno_actual(ahora)
         calendario=self.obtener_datos_horas()
+        #print("calendario:")
+        #print(calendario)
         t_next_pto=self.obtener_next_pto()
         calendario, df_pto_actual, df_pto_next=self.colocar_next_pto(calendario,t_next_pto)
-        if not df_pto_next.empty:
-            puesto_mayor=df_pto_next['cantidad'][0]
-            
-        calendario=self.colocar_turno(calendario)
-        texto=self.text_alerta(calendario, df_pto_actual, df_pto_next)        
-        medio_turno = inicio + (fin - inicio) / 2
+        #print(df_pto_actual)
+        if not df_pto_actual.empty:
+            df = df_pto_actual#.sort_values(by="count", ascending=False)
+
+            mensaje = "⚠️ *Alarma: Piezas quietas detectadas mayor a 8 horas y en 09IOX_E mayor a 26 horas* ⚠️\n\n"
+            for _, row in df.iterrows():
+                if row["count"] > 0:  # solo mostramos si hay piezas quietas
+                    mensaje += f"📍 {row['cantidad']}: {row['count']} piezas\n"
+
+            #print(mensaje)
+            #self.enviar_whatsapp(mensaje)
         # condición
-        """es_valido = (
-            (inicio <= ahora <= inicio + timedelta(hours=1)) or
-            (medio_turno <= ahora <= medio_turno + timedelta(hours=1))
+        es_valido = (
+            (inicio <= ahora <= inicio + timedelta(hours=1)) 
+            #or (medio_turno <= ahora <= medio_turno + timedelta(hours=1))
         )
         
         if es_valido:
-            self.enviar_whatsapp(texto)"""
+            self.enviar_whatsapp(mensaje)
 
         
 
